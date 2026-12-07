@@ -1,97 +1,254 @@
-
+#include <iostream>
+#include <iomanip>
+#include <vector>
+#include <algorithm>
+#include <numeric>
 #include "loadbalancer.h"
+using namespace std;
+
+RoundRobinStrategy::RoundRobinStrategy() : nextIndex(0)
+{
+}
+
+bool RoundRobinStrategy::dispatch(const Request& req, EdgeServer** servers,
+                                  int count, int& chosenIndex)
+{
+    for (int tried = 0; tried < count; tried++)
+    {
+        int idx = (nextIndex + tried) % count;
+        if (servers[idx]->accept_req(req.getEffectiveWorkload()))
+        {
+            nextIndex = (idx + 1) % count;
+            chosenIndex = idx;
+            return true;
+        }
+    }
+    return false;
+}
+
+string RoundRobinStrategy::getName() const { return "Round Robin"; }
+
+bool LeastLoadedStrategy::dispatch(const Request& req, EdgeServer** servers,
+                                   int count, int& chosenIndex)
+{
+    vector<int> order(count);
+    iota(order.begin(), order.end(), 0);
+    stable_sort(order.begin(), order.end(),
+                [servers](int a, int b)
+                { return servers[a]->getUtilization() < servers[b]->getUtilization(); });
+
+    for (size_t i = 0; i < order.size(); i++)
+    {
+        if (servers[order[i]]->accept_req(req.getEffectiveWorkload()))
+        {
+            chosenIndex = order[i];
+            return true;
+        }
+    }
+    return false;
+}
+
+string LeastLoadedStrategy::getName() const { return "Least Loaded"; }
 
 LoadBalancer::LoadBalancer()
-    : serverCount(0), serverCapacity(2), nextIndex(0),
-      acceptedCount(0), rejectedCount(0)
+    : servers(new EdgeServer*[2]), serverCount(0), serverCapacity(2),
+      acceptedCount(0), rejectedCount(0),
+      strategy(new RoundRobinStrategy()), history(50)
 {
-    servers = new EdgeServer*[serverCapacity];
+}
+
+LoadBalancer::LoadBalancer(BalancingStrategy* s)
+    : servers(new EdgeServer*[2]), serverCount(0), serverCapacity(2),
+      acceptedCount(0), rejectedCount(0),
+      strategy(s ? s : new RoundRobinStrategy()), history(50)
+{
 }
 
 LoadBalancer::~LoadBalancer()
 {
     for (int i = 0; i < serverCount; i++)
+    {
         delete servers[i];
-
+    }
     delete[] servers;
+    delete strategy;
 }
 
 void LoadBalancer::growArray()
 {
-    int newCapacity = serverCapacity * 2;
-    EdgeServer** newServers = new EdgeServer*[newCapacity];
-
+    int newCap = serverCapacity * 2;
+    EdgeServer** bigger = new EdgeServer*[newCap];
     for (int i = 0; i < serverCount; i++)
-        newServers[i] = servers[i];
-
+    {
+        bigger[i] = servers[i];
+    }
     delete[] servers;
-    servers = newServers;
-    serverCapacity = newCapacity;
+    servers = bigger;
+    serverCapacity = newCap;
 }
 
-bool LoadBalancer::addServer(int serverId, int capacity)
+void LoadBalancer::addServer(int serverId, int capacity)
 {
-    if (capacity <= 0)
-        return false;
-
-    for (int i = 0; i < serverCount; i++) {
-        if (servers[i]->getserver_ID() == serverId)
-            return false;
-    }
-
     if (serverCount == serverCapacity)
         growArray();
-
-    servers[serverCount] = new EdgeServer(serverId, capacity);
-    serverCount++;
-
-    return true;
+    servers[serverCount++] = new EdgeServer(serverId, capacity);
 }
 
 bool LoadBalancer::assignRequest(const Request& req, int* assignedServerId)
 {
-    if (!req.isValid() || serverCount == 0) {
+    if (!req.isValid() || serverCount == 0)
+    {
         rejectedCount++;
         return false;
     }
 
-    for (int tried = 0; tried < serverCount; tried++) {
-        int idx = (nextIndex + tried) % serverCount;
-
-        if (servers[idx]->accept_req(req.getWorkload())) {
-            nextIndex = (idx + 1) % serverCount;
-            acceptedCount++;
-
-            if (assignedServerId != 0)
-                *assignedServerId = servers[idx]->getserver_ID();
-
-            return true;
-        }
+    int idx = -1;
+    if (strategy->dispatch(req, servers, serverCount, idx))
+    {
+        acceptedCount++;
+        int sid = servers[idx]->getserver_ID();
+        history.push(sid);
+        if (assignedServerId) *assignedServerId = sid;
+        return true;
     }
 
     rejectedCount++;
     return false;
 }
 
-int LoadBalancer::getServerCount() const
+void LoadBalancer::assignRequestOrThrow(const Request& req, int* assignedServerId)
 {
-    return serverCount;
+    try
+    {
+        req.validateOrThrow();
+    }
+    catch (const InvalidRequestException&)
+    {
+        rejectedCount++;
+        throw;
+    }
+
+    if (serverCount == 0)
+    {
+        rejectedCount++;
+        throw NoServersException();
+    }
+    if (!assignRequest(req, assignedServerId))
+        throw ServerFullException();
 }
 
-int LoadBalancer::getAcceptedCount() const
+LoadBalancer& LoadBalancer::setStrategy(BalancingStrategy* s)
 {
-    return acceptedCount;
+    if (s != 0 && s != strategy)
+    {
+        delete strategy;
+        strategy = s;
+    }
+    return *this;
 }
 
-int LoadBalancer::getRejectedCount() const
-{
-    return rejectedCount;
-}
+string LoadBalancer::getStrategyName() const { return strategy->getName(); }
+
+int LoadBalancer::getServerCount() const { return serverCount; }
+int LoadBalancer::getAcceptedCount() const { return acceptedCount; }
+int LoadBalancer::getRejectedCount() const { return rejectedCount; }
 
 EdgeServer* LoadBalancer::getServer(int index) const
 {
     if (index < 0 || index >= serverCount)
+    {
         return 0;
-
+    }
     return servers[index];
 }
+
+EdgeServer* LoadBalancer::operator[](int index) const
+{
+    return getServer(index);
+}
+
+double LoadBalancer::getOverallUtilization() const
+{
+    long load = 0, cap = 0;
+    for (int i = 0; i < serverCount; i++)
+    {
+        load += servers[i]->getcurr_load();
+        cap += servers[i]->getcapacity();
+    }
+    if (cap == 0) return 0.0;
+    return 100.0 * static_cast<double>(load) / static_cast<double>(cap);
+}
+
+const BoundedHistory<int>& LoadBalancer::getHistory() const { return history; }
+
+void LoadBalancer::displayServers() const
+{
+    for (int i = 0; i < serverCount; i++)
+        servers[i]->display_status();
+}
+
+void LoadBalancer::report(ostream& os) const
+{
+    ios_base::fmtflags saved = os.flags();
+    streamsize savedPrecision = os.precision();
+
+    os << "Strategy: " << strategy->getName() << "\n";
+    os << left << setw(10) << "Server" << setw(10) << "Capacity"
+       << setw(8) << "Load" << setw(12) << "Util(%)"
+       << setw(10) << "Accepted" << "Rejected\n";
+    os << string(60, '-') << "\n";
+    for (int i = 0; i < serverCount; i++)
+    {
+        const EdgeServer* s = servers[i];
+        os << left << setw(10) << s->getserver_ID()
+           << setw(10) << s->getcapacity()
+           << setw(8) << s->getcurr_load()
+           << setw(12) << fixed << setprecision(1) << s->getUtilization()
+           << setw(10) << s->getacc_req()
+           << s->getrej_req() << "\n";
+    }
+    os << "Accepted: " << acceptedCount << "  Rejected: " << rejectedCount << "\n";
+
+    os.flags(saved);
+    os.precision(savedPrecision);
+}
+
+ostream& operator<<(ostream& os, const LoadBalancer& lb)
+{
+    os << "LoadBalancer[strategy=" << lb.strategy->getName()
+       << ", servers=" << lb.serverCount
+       << ", accepted=" << lb.acceptedCount
+       << ", rejected=" << lb.rejectedCount << "]";
+    return os;
+}
+
+PriorityLoadBalancer::PriorityLoadBalancer(double busyThreshold, int minPriorityWhenBusy)
+    : LoadBalancer(), busyThreshold(busyThreshold),
+      minPriorityWhenBusy(minPriorityWhenBusy), lowPriorityRejected(0)
+{
+}
+
+PriorityLoadBalancer::~PriorityLoadBalancer()
+{
+}
+
+bool PriorityLoadBalancer::assignRequest(const Request& req, int* assignedServerId)
+{
+    if (req.isValid() && serverCount > 0 &&
+        getOverallUtilization() >= busyThreshold &&
+        req.getPriority() < minPriorityWhenBusy)
+    {
+        rejectedCount++;
+        lowPriorityRejected++;
+        return false;
+    }
+    return LoadBalancer::assignRequest(req, assignedServerId);
+
+void PriorityLoadBalancer::displayServers() const
+{
+    cout << "[Priority mode: threshold " << busyThreshold
+         << "%, min priority " << minPriorityWhenBusy << "]\n";
+    LoadBalancer::displayServers();
+}
+
+int PriorityLoadBalancer::getLowPriorityRejected() const { return lowPriorityRejected; }
