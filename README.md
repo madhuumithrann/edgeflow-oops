@@ -63,16 +63,8 @@ Linux/macOS with GCC: `python3 server.py` (a working C++17 g++ compiler is requi
 
 Python only translates validated HTTP inputs into simple commands and sends back the C++ JSON. JavaScript renders the state and creates random inputs for burst/auto mode; the allocation and load metrics are calculated by C++.
 
-## Presentation demo (about 3 minutes)
 
-1. Reset; click **Presentation** for full screen. Point out the four heterogeneous servers: effective capacities 100, 150, 80 and 100 (430 units total).
-2. Choose Round Robin and dispatch a workload of 25 four times. Observe EF-01 → EF-02 → EF-03 → EF-04. Each node has 25 units; total utilization is 100/430 = 23.26%.
-3. Switch to Least Loaded and send another 25. EF-02 is selected because its percentage load is lowest (25/150).
-4. Send workload 999 to demonstrate rejection. No node can fit it. The rejected request counter increases but total load stays unchanged.
-5. Release 20 units on EF-02; the utilization decreases. Add a high-performance node with ID 5, base capacity 100; effective capacity increases by 125. This demonstrates scaling and inheritance.
-6. Optionally reset, send workloads 100, 140, 80 and 100 using Round Robin; total utilization is 420/430 = 97.67%. Enable priority protection. A normal request of 5 units is rejected even though EF-02 has space; a priority-5 request of 5 units is accepted.
-
-## OOP viva guide
+## OOPs CONCEPTS
 
 | Concept | Example in source |
 |---|---|
