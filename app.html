@@ -1,234 +1,35 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>EdgeFlow: load_metrics Dashboard</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #0e1117;
-            color: #fafafa;
-            margin: 0;
-            padding: 20px;
-        }
-        .container {
-            max-width: 1000px;
-            margin: auto;
-        }
-        h1 {
-            color: #ffffff;
-            border-bottom: 2px solid #262730;
-            padding-bottom: 10px;
-        }
-        .kpi-container {
-            display: flex;
-            gap: 20px;
-            margin-bottom: 20px;
-        }
-        .kpi-card {
-            background-color: #1e2129;
-            border: 1px solid #262730;
-            border-radius: 8px;
-            padding: 20px;
-            flex: 1;
-            text-align: center;
-        }
-        .kpi-card h3 {
-            margin: 0 0 10px 0;
-            font-size: 16px;
-            color: #a3a8b8;
-        }
-        .kpi-card .value {
-            font-size: 28px;
-            font-weight: bold;
-            color: #ffffff;
-        }
-        .section {
-            background-color: #1e2129;
-            border: 1px solid #262730;
-            border-radius: 8px;
-            padding: 20px;
-            margin-bottom: 20px;
-        }
-        .progress-bar-container {
-            background-color: #262730;
-            border-radius: 4px;
-            height: 20px;
-            width: 100%;
-            margin-top: 10px;
-            overflow: hidden;
-        }
-        .progress-bar {
-            background-color: #00ff66;
-            height: 100%;
-            width: 0%;
-            transition: width 0.5s ease;
-        }
-        .extremes-container {
-            display: flex;
-            gap: 20px;
-        }
-        .extreme-card {
-            flex: 1;
-            border-radius: 8px;
-            padding: 20px;
-        }
-        .most-loaded {
-            background-color: rgba(255, 75, 75, 0.15);
-            border: 1px solid rgba(255, 75, 75, 0.4);
-        }
-        .least-loaded {
-            background-color: rgba(75, 255, 110, 0.15);
-            border: 1px solid rgba(75, 255, 110, 0.4);
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>📊 EdgeFlow: <code>load_metrics</code> Dashboard</h1>
-        <p style="color: #a3a8b8;">Standalone telemetry interface powered by backend mock data.</p>
-
-        <!-- KPI Cards -->
-        <div class="kpi-container">
-            <div class="kpi-card">
-                <h3>Overall System Utilization</h3>
-                <div class="value" id="utilization-val">0.0%</div>
-            </div>
-            <div class="kpi-card">
-                <h3>Accepted Requests</h3>
-                <div class="value" id="accepted-val">1,420</div>
-            </div>
-            <div class="kpi-card">
-                <h3>Rejected Requests</h3>
-                <div class="value" id="rejected-val">85</div>
-            </div>
-        </div>
-
-        <!-- System Load Distribution -->
-        <div class="section">
-            <h3>System Load Distribution</h3>
-            <div class="progress-bar-container">
-                <div class="progress-bar" id="load-progress"></div>
-            </div>
-            <p id="load-text" style="margin-top: 10px; color: #a3a8b8; font-size: 14px;"></p>
-        </div>
-
-        <!-- Node Load Extremes -->
-        <div class="extremes-container">
-            <div class="extreme-card most-loaded">
-                <h3 style="color: #ff4b4b; margin-top: 0;">🔴 Most Loaded Server</h3>
-                <p id="most-loaded-text">Loading...</p>
-            </div>
-            <div class="extreme-card least-loaded">
-                <h3 style="color: #4bbe6e; margin-top: 0;">🟢 Least Loaded Server</h3>
-                <p id="least-loaded-text">Loading...</p>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        // Emulating C++ EdgeServer class structure
-        class EdgeServer {
-            constructor(id, capacity, currentLoad) {
-                this.id = id;
-                this.capacity = capacity;
-                this.currentLoad = currentLoad;
-            }
-            getUtilization() {
-                return this.capacity > 0 ? (this.currentLoad / this.capacity) * 100 : 0;
-            }
-        }
-
-        // Emulating C++ LoadBalancer class structure
-        class LoadBalancer {
-            constructor(servers) {
-                this.servers = servers;
-            }
-            getServerCount() { return this.servers.length; }
-            getServer(i) { return this.servers[i]; }
-        }
-
-        // Emulating C++ metrics class logic
-        class MetricsEngine {
-            constructor(accepted, rejected) {
-                this.totalAccepted = accepted;
-                this.totalRejected = rejected;
-                this.overallUtilization = 0;
-            }
-
-            calculateMetrics(lb) {
-                let totalCapacity = 0;
-                let totalLoad = 0;
-                for (let i = 0; i < lb.getServerCount(); i++) {
-                    let server = lb.getServer(i);
-                    totalCapacity += server.capacity;
-                    totalLoad += server.currentLoad;
-                }
-                this.overallUtilization = totalCapacity > 0 ? (totalLoad / totalCapacity) * 100 : 0;
-                return { totalLoad, totalCapacity };
-            }
-
-            findMostLoadedServer(lb) {
-                if (lb.getServerCount() === 0) return null;
-                let best = lb.getServer(0);
-                for (let i = 1; i < lb.getServerCount(); i++) {
-                    let server = lb.getServer(i);
-                    if (server.getUtilization() > best.getUtilization()) {
-                        best = server;
-                    }
-                }
-                return best;
-            }
-
-            findLeastLoadedServer(lb) {
-                if (lb.getServerCount() === 0) return null;
-                let best = lb.getServer(0);
-                for (let i = 1; i < lb.getServerCount(); i++) {
-                    let server = lb.getServer(i);
-                    if (server.getUtilization() < best.getUtilization()) {
-                        best = server;
-                    }
-                }
-                return best;
-            }
-        }
-
-        // Initialize mock data mimicking your C++ backend
-        const servers = [
-            new EdgeServer("Server_01", 1000, 150),
-            new EdgeServer("Server_02", 1000, 680),
-            new EdgeServer("Server_03", 1000, 950),
-            new EdgeServer("Server_04", 1000, 310)
-        ];
-
-        const lb = new LoadBalancer(servers);
-        const metrics = new MetricsEngine(1420, 85);
-        
-        const totals = metrics.calculateMetrics(lb);
-        const mostLoaded = metrics.findMostLoadedServer(lb);
-        const leastLoaded = metrics.findLeastLoadedServer(lb);
-
-        // Bind data to HTML elements
-        document.getElementById('utilization-val').innerText = metrics.overallUtilization.toFixed(1) + '%';
-        document.getElementById('accepted-val').innerText = metrics.totalAccepted.toLocaleString();
-        document.getElementById('rejected-val').innerText = metrics.totalRejected.toLocaleString();
-
-        document.getElementById('load-progress').style.width = metrics.overallUtilization + '%';
-        document.getElementById('load-text').innerText = `Total Network Load: ${totals.totalLoad} / ${totals.totalCapacity} Units`;
-
-        if (mostLoaded) {
-            document.getElementById('most-loaded-text').innerHTML = `
-                <strong>ID:</strong> ${mostLoaded.id}<br><br>
-                <strong>Load:</strong> ${mostLoaded.currentLoad} / ${mostLoaded.capacity} (${mostLoaded.getUtilization().toFixed(1)}%)
-            `;
-        }
-
-        if (leastLoaded) {
-            document.getElementById('least-loaded-text').innerHTML = `
-                <strong>ID:</strong> ${leastLoaded.id}<br><br>
-                <strong>Load:</strong> ${leastLoaded.currentLoad} / ${leastLoaded.capacity} (${leastLoaded.getUtilization().toFixed(1)}%)
-            `;
-        }
-    </script>
-</body>
-</html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>EdgeFlow — Load Balancing Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#0b101b;--panel:#111a29;--line:#263447;--muted:#91a2ba;--text:#edf5ff;--mint:#48e0bd;--blue:#7caaff;--red:#fb8397;--amber:#f3c676}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 74% 0%,#142a3e 0,transparent 42%),var(--bg);color:var(--text);font-family:Inter,'Segoe UI',Arial,sans-serif;font-size:14px}button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}a{color:inherit}header{height:70px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 32px;background:#0b101be8;position:sticky;top:0;z-index:10;backdrop-filter:blur(12px)}.brand{display:flex;align-items:center;gap:12px;font-size:21px;font-weight:750;letter-spacing:-.7px}.mark{width:36px;height:36px;border-radius:10px;background:var(--mint);color:#09221e;display:grid;place-items:center}.brand small{font-size:11px;color:var(--muted);font-weight:500;letter-spacing:0;display:block;margin-top:2px}.header-right{display:flex;align-items:center;gap:16px}.status{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;background:var(--red);border-radius:50%}.connected .dot{background:var(--mint);box-shadow:0 0 12px #48e0bd80}.layout{max-width:1540px;margin:auto;padding:30px 32px 40px}.intro{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:24px}.eyebrow{font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--mint);margin:0 0 8px}h1{font-size:clamp(28px,3vw,43px);letter-spacing:-1.7px;line-height:1.1;margin:0 0 8px}p{margin:0;color:var(--muted);line-height:1.55}.button{display:inline-flex;justify-content:center;align-items:center;gap:8px;border:1px solid #35445a;border-radius:8px;background:#1a2739;padding:10px 14px;color:var(--text);font-weight:650;white-space:nowrap}.button:hover{background:#25364b}.primary{background:var(--mint);border-color:var(--mint);color:#09221e}.primary:hover{background:#79f0d5}.ghost{background:transparent}.danger{color:var(--red)}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}.kpi,.panel{border:1px solid var(--line);background:linear-gradient(140deg,#141e2e,#101826);border-radius:13px}.kpi{padding:17px 19px;min-width:0}.k-label{color:var(--muted);font-size:12px;display:flex;justify-content:space-between;align-items:center}.k-label b{font-size:17px;color:var(--blue);font-weight:500}.k-value{font-size:34px;line-height:1.25;font-weight:700;letter-spacing:-1.4px;font-variant-numeric:tabular-nums;margin:8px 0 3px}.k-note{color:var(--muted);font-size:11px}.good{color:var(--mint)}.bad{color:var(--red)}.workspace{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:16px;align-items:start}.stack{display:grid;gap:16px;min-width:0}.panel{padding:20px;min-width:0}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px}h2{font-size:16px;margin:0;font-weight:680;letter-spacing:-.15px}.sub{font-size:12px;color:var(--muted);margin-top:4px}.tag{font-size:11px;white-space:nowrap;border:1px solid #35445a;border-radius:20px;color:var(--muted);padding:5px 9px}.tag.active{color:var(--mint);border-color:#286151;background:#142c2c}.topology{position:relative;border:1px solid #263749;border-radius:10px;background:radial-gradient(#40516a55 1px,transparent 1px) 0 0/17px 17px,#0d1521;padding:18px 12px 14px;overflow:hidden}.flow{display:flex;align-items:center;justify-content:center;gap:12px}.flow-box{border:1px solid #354960;border-radius:9px;background:#142236;padding:10px 14px;text-align:center;min-width:112px;font-weight:650;font-size:12px}.flow-box span{display:block;font-size:10px;color:var(--muted);font-weight:400;margin-top:4px}.flow-box.router{border-color:#3b9b8b;color:var(--mint);background:#122c2b}.arrow{color:#6f8aab;font-size:20px}.bus{height:25px;width:1px;background:#4d6d82;margin:auto}.node-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;position:relative}.node{position:relative;border:1px solid #34455a;border-radius:8px;padding:11px 8px;background:#172436;min-width:0;text-align:center;transition:background .2s,border .2s}.node:before{content:'';height:9px;width:1px;background:#4d6d82;position:absolute;top:-10px;left:50%}.node.hit{border-color:var(--mint);background:#163d38;box-shadow:0 0 18px #48e0bd33}.node-name{font-size:12px;font-weight:700}.node-type{font-size:10px;color:var(--muted);margin:4px 0 9px;overflow-wrap:anywhere}.bar{height:6px;background:#2a394d;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--mint);border-radius:5px;transition:width .3s}.bar i.hot{background:var(--red)}.bar i.warm{background:var(--amber)}.node-val{font-size:11px;color:var(--muted);margin-top:7px;font-variant-numeric:tabular-nums}.route-note{display:flex;align-items:center;gap:8px;margin-top:13px;color:var(--muted);font-size:12px;min-height:20px}.route-note b{color:var(--mint)}.chart-wrap{height:160px;position:relative}.chart-wrap svg{width:100%;height:100%;display:block;overflow:visible}.chart-footer{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:8px}.extremes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.extreme{background:#0e1724;border:1px solid #28364a;border-radius:9px;padding:12px}.extreme strong{display:block;font-size:16px;margin-top:5px}.control-label{display:block;font-size:11px;color:var(--muted);font-weight:650;margin:12px 0 6px}.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0b1420;border:1px solid #28364a;padding:4px;border-radius:9px}.seg button{border:1px solid transparent;background:transparent;color:var(--muted);padding:8px 5px;border-radius:6px;font-size:12px;font-weight:600}.seg button.selected{background:#233b43;border-color:#3b776e;color:var(--mint)}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fields.three{grid-template-columns:1fr 1fr 1fr}input,select{min-width:0;width:100%;height:38px;background:#0d1623;border:1px solid #34455a;color:var(--text);border-radius:7px;padding:0 9px}input[type=checkbox]{width:16px;height:16px;accent-color:var(--mint)}.switch{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:12px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}.actions .button{font-size:12px;padding:10px 8px}.wide{width:100%;margin-top:12px}.rule{border:0;border-top:1px solid var(--line);margin:17px 0}.log{max-height:245px;overflow:auto}.log-entry{display:grid;grid-template-columns:52px 1fr;gap:9px;padding:10px 0;border-bottom:1px solid #263447;font-size:12px}.log-entry:last-child{border-bottom:0}.log-entry time{color:var(--muted);font-size:10px;font-variant-numeric:tabular-nums;padding-top:3px}.log-entry b{font-weight:650}.log-entry small{display:block;color:var(--muted);margin-top:3px}.empty{color:var(--muted);padding:16px 0;font-size:12px}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12px;text-align:left;white-space:nowrap}th{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.5px;font-weight:600}td,th{padding:10px 8px;border-bottom:1px solid #263447}tbody tr:last-child td{border-bottom:0}td:nth-child(n+3),th:nth-child(n+3){text-align:right}.footer{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:11px;margin-top:20px}.error{border:1px solid #87394c;color:#ffb6c1;background:#321b29;padding:12px;border-radius:8px;margin-bottom:16px;display:none}.error.show{display:block}.notice{font-size:11px;color:var(--muted);margin-top:9px}.presentation .layout{max-width:1740px}.presentation .panel{padding:23px}.presentation .k-value{font-size:42px}@media(max-width:1000px){.layout{padding:22px 18px}header{padding:0 18px}.workspace{grid-template-columns:1fr 320px}.node-grid{grid-template-columns:repeat(2,1fr)}.node:nth-child(n+3):before{display:none}}@media(max-width:760px){.workspace{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.intro{align-items:start;flex-direction:column}.node-grid{grid-template-columns:repeat(4,1fr)}.header-right{gap:8px}.header-right .button{font-size:11px;padding:7px}.status{font-size:10px}.brand small{display:none}.layout{padding:20px 12px}.panel{padding:15px}.footer{flex-direction:column}}@media(max-width:440px){.node-grid{grid-template-columns:repeat(2,1fr)}.k-value{font-size:28px}.brand{font-size:17px}.mark{width:28px;height:28px}.flow-box{min-width:90px;padding:9px}.fields.three{grid-template-columns:1fr 1fr}.header-right .status{max-width:70px}}
+</style></head><body>
+<header><div class="brand"><div class="mark"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 12h8l-1 10 11-12h-9z"/></svg></div><div>EdgeFlow<small>EDGE COMPUTING / OOP LAB</small></div></div><div class="header-right"><span class="status" id="connection"><i class="dot"></i><span>Connecting</span></span><button class="button ghost" id="present">▣ Presentation</button></div></header>
+<main class="layout"><section class="intro"><div><div class="eyebrow">Interactive simulation / 01</div><h1>Intelligent request routing<span class="good">.</span></h1><p>Explore how edge nodes distribute, accept and reject workloads in real time.</p></div><button class="button ghost danger" id="reset">↻ Reset simulation</button></section><div class="error" id="error" role="alert"></div>
+<section class="kpis"><article class="kpi"><div class="k-label">Network utilization <b>◔</b></div><div class="k-value" id="util">—</div><div class="k-note" id="capacity">Waiting for C++ engine</div></article><article class="kpi"><div class="k-label">Accepted requests <b class="good">↗</b></div><div class="k-value good" id="accepted">—</div><div class="k-note" id="rate">Success rate —</div></article><article class="kpi"><div class="k-label">Rejected requests <b class="bad">⊘</b></div><div class="k-value bad" id="rejected">—</div><div class="k-note" id="priorityCount">Priority blocks —</div></article><article class="kpi"><div class="k-label">Active edge nodes <b>▦</b></div><div class="k-value" id="nodes">—</div><div class="k-note" id="policy">Routing strategy —</div></article></section>
+<div class="workspace"><div class="stack"><section class="panel"><div class="panel-head"><div><h2>Network topology</h2><div class="sub">Follow each allocation from ingress to edge</div></div><span class="tag active" id="strategyTag">—</span></div><div class="topology"><div class="flow"><div class="flow-box">⇥ &nbsp; Requests<span>Incoming workloads</span></div><div class="arrow">→</div><div class="flow-box router">⎇ &nbsp; Load balancer<span id="routeStrategy">C++ strategy</span></div></div><div class="bus"></div><div class="node-grid" id="nodeGrid"></div></div><div class="route-note" id="routeNote">Waiting for a request. Use the control panel to start.</div></section>
+<section class="panel"><div class="panel-head"><div><h2>Utilization over time</h2><div class="sub">Network load after each simulation action</div></div><span class="tag">Last 30 samples</span></div><div class="chart-wrap"><svg id="chart" viewBox="0 0 620 160" preserveAspectRatio="none" aria-label="Network utilization history"></svg></div><div class="chart-footer"><span>Earlier actions</span><span>Latest action</span></div><div class="extremes"><div class="extreme"><div class="k-note">Most loaded node</div><strong id="most">—</strong></div><div class="extreme"><div class="k-note">Least loaded node</div><strong id="least">—</strong></div></div></section>
+<section class="panel"><div class="panel-head"><div><h2>Server inventory</h2><div class="sub">Effective capacities reflect server subclasses</div></div><span class="tag" id="inventoryCount">0 nodes</span></div><div class="table-wrap"><table><thead><tr><th>Node</th><th>Class</th><th>Load / cap.</th><th>Util.</th><th>Accepted</th></tr></thead><tbody id="inventory"></tbody></table></div></section></div>
+<div class="stack"><section class="panel"><div class="panel-head"><div><h2>Simulation controls</h2><div class="sub">Configure and dispatch real C++ requests</div></div><span class="tag">Live lab</span></div><label class="control-label">Routing algorithm</label><div class="seg"><button data-strategy="rr" class="selected">Round Robin</button><button data-strategy="least">Least Loaded</button></div><label class="switch"><input id="priorityMode" type="checkbox"> Protect high-priority traffic at ≥80% load</label><div class="notice" id="algoNote">Cycles through available nodes, skipping nodes without capacity.</div><hr class="rule"><div class="fields"><div><label class="control-label" for="requestType">Request type</label><select id="requestType"><option value="normal">Standard</option><option value="priority">Priority</option><option value="bulk">Bulk</option></select></div><div><label class="control-label" for="work">Workload / units</label><input type="number" id="work" min="1" max="1000000" value="25"></div></div><div id="extra" hidden><label class="control-label" for="arg" id="argLabel">Priority</label><input id="arg" type="number" min="1" max="5" value="3"></div><button class="button primary wide" id="send">→ &nbsp; Dispatch request</button><div class="actions"><button class="button" id="burst">⚡ Burst × 10</button><button class="button" id="auto">▷ Auto traffic</button></div><div class="notice">Auto traffic generates a new workload every 0.85 s; loads persist until released.</div><hr class="rule"><div class="fields"><div><label class="control-label" for="releaseNode">Complete work on</label><select id="releaseNode"></select></div><div><label class="control-label" for="releaseWork">Units to release</label><input type="number" id="releaseWork" min="1" value="20"></div></div><button class="button wide" id="release">Release workload</button></section>
+<section class="panel"><div class="panel-head"><div><h2>Scale the network</h2><div class="sub">Add a heterogeneous edge server</div></div></div><div class="fields three"><div><label class="control-label" for="newId">Node ID</label><input id="newId" type="number" min="1" max="999" value="5"></div><div><label class="control-label" for="newCap">Base cap.</label><input id="newCap" type="number" min="1" max="10000" value="100"></div><div><label class="control-label" for="newType">Class</label><select id="newType"><option value="standard">Standard</option><option value="high">High perf.</option><option value="low">Low power</option></select></div></div><button class="button wide" id="add">＋ Add edge node</button></section>
+<section class="panel"><div class="panel-head"><div><h2>Event stream</h2><div class="sub">Allocation decisions and system events</div></div><button class="button ghost" id="clear" style="font-size:11px;padding:6px 9px">Clear</button></div><div class="log" id="log" aria-live="polite"><div class="empty">No events yet.</div></div></section></div></div><footer class="footer"><span>EdgeFlow • Object-oriented programming in C++17</span><span>Local simulation · No real network traffic · No external services</span></footer></main>
+<script>
+const $=id=>document.getElementById(id);let state=null,history=[],events=[],busy=false,autoTimer=null,burstActive=false, generation=0;
+const nodeName=id=>`EF-${String(id).padStart(2,'0')}`;const types={Standard:'Standard',HighPerformance:'High performance',LowPower:'Low power'};const pct=n=>`${Number(n).toFixed(1)}%`;
+function connection(ok){$('connection').classList.toggle('connected',ok);$('connection').lastElementChild.textContent=ok?'C++ engine connected':'Engine offline';}
+function error(msg=''){$('error').textContent=msg;$('error').classList.toggle('show',!!msg)}
+function chart(){const w=620,h=160,left=39,right=10,top=9,bottom=12;const x=i=>left+(w-left-right)*i/Math.max(history.length-1,1),y=v=>top+(h-top-bottom)*(1-v/100);let grid='';for(let n=0;n<=100;n+=25){grid+=`<line x1="${left}" x2="${w-right}" y1="${y(n)}" y2="${y(n)}" stroke="#2a394b" stroke-dasharray="3 5"/><text x="0" y="${y(n)+4}" fill="#91a2ba" font-size="10">${n}%</text>`}let points=history.map((v,i)=>`${x(i)},${y(v)}`).join(' ');$('chart').innerHTML=`<defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#48e0bd" stop-opacity=".24"/><stop offset="1" stop-color="#48e0bd" stop-opacity="0"/></linearGradient></defs>${grid}${history.length?`<polygon points="${left},${y(0)} ${points} ${x(history.length-1)},${y(0)}" fill="url(#area)"/><polyline points="${points}" fill="none" stroke="#48e0bd" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><circle cx="${x(history.length-1)}" cy="${y(history.at(-1))}" r="4" fill="#48e0bd"/>`:''}`}
+function log(title,detail,kind=''){events.unshift({title,detail,kind,time:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})});events=events.slice(0,60);drawLog()}
+function drawLog(){$('log').replaceChildren();if(!events.length){$('log').innerHTML='<div class="empty">No events yet.</div>';return}for(const e of events){const row=document.createElement('div');row.className='log-entry';const time=document.createElement('time');time.textContent=e.time;const content=document.createElement('div');const b=document.createElement('b');b.className=e.kind;b.textContent=e.title;const small=document.createElement('small');small.textContent=e.detail;content.append(b,small);row.append(time,content);$('log').append(row)}}
+function render(s,action){state=s;history.push(s.utilization);history=history.slice(-30);$('util').textContent=pct(s.utilization);$('capacity').textContent=`${s.load} / ${s.capacity} effective units`; $('accepted').textContent=s.accepted;$('rejected').textContent=s.rejected;$('rate').textContent=`Success rate ${s.accepted+s.rejected?pct(100*s.accepted/(s.accepted+s.rejected)):'—'}`;$('priorityCount').textContent=`${s.priorityRejected} priority protection blocks`;$('nodes').textContent=s.servers.length;$('policy').textContent=s.strategy;$('strategyTag').textContent=s.strategy;$('routeStrategy').textContent=s.strategy;$('inventoryCount').textContent=`${s.servers.length} nodes`;$('priorityMode').checked=s.priorityEnabled;
+ document.querySelectorAll('[data-strategy]').forEach(b=>b.classList.toggle('selected',b.dataset.strategy===(s.strategy==='Round Robin'?'rr':'least')));$('algoNote').textContent=s.strategy==='Round Robin'?'Cycles through available nodes, skipping nodes without capacity.':'Selects the lowest-utilization node that can fit the workload.';
+ $('nodeGrid').innerHTML=s.servers.map(n=>`<div class="node ${s.decision&&s.ok&&s.assigned===n.id?'hit':''}"><div class="node-name">${nodeName(n.id)}</div><div class="node-type">${types[n.type]}</div><div class="bar"><i class="${n.util>=85?'hot':n.util>=65?'warm':''}" style="width:${n.util}%"></i></div><div class="node-val">${n.load}/${n.capacity} · ${pct(n.util)}</div></div>`).join('');$('inventory').innerHTML=s.servers.map(n=>`<tr><td><strong>${nodeName(n.id)}</strong></td><td>${types[n.type]}</td><td>${n.load} / ${n.capacity}</td><td class="${n.util>=85?'bad':''}">${pct(n.util)}</td><td>${n.accepted}</td></tr>`).join('');const describe=id=>{let n=s.servers.find(n=>n.id===id);return n?`${nodeName(n.id)} · ${pct(n.util)}`:'—'};$('most').textContent=describe(s.most);$('least').textContent=describe(s.least);const old=$('releaseNode').value;$('releaseNode').innerHTML=s.servers.map(n=>`<option value="${n.id}">${nodeName(n.id)} (${n.load} units)</option>`).join('');if(s.servers.some(n=>String(n.id)===old))$('releaseNode').value=old;chart();
+ if(s.decision){$('routeNote').textContent=s.ok?`✓ Request #${s.requestId} · ${s.work} units → ${nodeName(s.assigned)}`:`✕ Request #${s.requestId} · ${s.work} units rejected`;log(s.ok?`Request #${s.requestId} accepted`:`Request #${s.requestId} rejected`,s.ok?`${s.work} units → ${nodeName(s.assigned)} · ${s.strategy}`:s.message,s.ok?'good':'bad')}else if(action&&action!=='state'){log(s.message,s.ok&&s.assigned>0?nodeName(s.assigned):s.strategy,s.ok?'':'bad');if(action==='reset')$('routeNote').textContent='Simulation reset. Dispatch a request to begin.';else if(!s.ok)error(s.message)}
+}
+async function call(data){if(busy)return null;busy=true;try{const res=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const s=await res.json();if(!res.ok)throw Error(s.error||'Request failed');connection(true);error();if(data.action==='reset'){history=[];events=[];drawLog()}render(s,data.action);return s}catch(e){connection(false);error('Cannot reach the simulator. Start RUN_WINDOWS.bat or python server.py and open http://127.0.0.1:8765.');stopAuto();return null}finally{busy=false}}
+function integer(id){const input=$(id);if(!input.checkValidity()||input.value==='')throw Error('Enter a valid number for '+(input.labels?.[0]?.textContent||id));return Number(input.value)}
+function safe(fn){return async()=>{try{await fn()}catch(e){error(e.message)}}}
+function request(){const type=$('requestType').value;return {action:'request',type,work:integer('work'),arg:type==='normal'?1:integer('arg')}}
+function randomRequest(){return {action:'request',type:'normal',work:10+Math.floor(Math.random()*41),arg:1}}
+function stopAuto(){if(autoTimer)clearInterval(autoTimer);autoTimer=null;$('auto').textContent='▷ Auto traffic'}
+$('send').onclick=safe(()=>call(request()));$('requestType').onchange=()=>{const t=$('requestType').value;$('extra').hidden=t==='normal';$('argLabel').textContent=t==='priority'?'Priority (1–5)':'Batch size (1–100)';$('arg').max=t==='priority'?5:100;$('arg').value=t==='priority'?3:2};document.querySelectorAll('[data-strategy]').forEach(b=>b.onclick=()=>call({action:'strategy',strategy:b.dataset.strategy}));$('priorityMode').onchange=()=>call({action:'priority',mode:$('priorityMode').checked?'on':'off'});$('release').onclick=safe(()=>call({action:'release',id:Number($('releaseNode').value),work:integer('releaseWork')}));$('add').onclick=safe(async()=>{let s=await call({action:'add',type:$('newType').value,id:integer('newId'),capacity:integer('newCap')});if(s?.ok)$('newId').value=Math.max(...s.servers.map(n=>n.id))+1});$('reset').onclick=async()=>{stopAuto();generation++;while(busy)await new Promise(r=>setTimeout(r,30));await call({action:'reset'});$('newId').value=5};$('clear').onclick=()=>{events=[];drawLog()};$('auto').onclick=()=>{if(autoTimer){stopAuto();return}if(burstActive)return;autoTimer=setInterval(()=>call(randomRequest()),850);$('auto').textContent='Ⅱ Stop traffic';call(randomRequest())};$('burst').onclick=async()=>{if(burstActive)return;stopAuto();burstActive=true;const g=generation;$('burst').disabled=true;for(let i=0;i<10&&g===generation;i++){while(busy&&g===generation)await new Promise(r=>setTimeout(r,30));if(g!==generation)break;if(!await call(randomRequest()))break;await new Promise(r=>setTimeout(r,180))}burstActive=false;$('burst').disabled=false};$('present').onclick=async()=>{document.body.classList.toggle('presentation');try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch(e){}};call({action:'state'});
+</script></body></html>

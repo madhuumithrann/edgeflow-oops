@@ -18,9 +18,9 @@ EdgeServer::EdgeServer(int ID, int cap) {
         throw InvalidServerConfigException(
             "Server ID cannot be negative");
 
-    if (cap <= 0)
+    if (cap <= 0 || cap > 1000000)
         throw InvalidServerConfigException(
-            "Capacity must be positive");
+            "Capacity must be between 1 and 1000000");
 
     this->server_ID = ID;
     this->capacity = cap;
@@ -134,11 +134,11 @@ int EdgeServer::getrej_req() const {
 }
 
 double EdgeServer::getUtilization() const {
-    if (this->capacity == 0)
+    if (this->getEffectiveCapacity() == 0)
         return 0.0;
 
     return (static_cast<double>(this->curr_load)
-            / this->capacity) * 100.0;
+            / this->getEffectiveCapacity()) * 100.0;
 }
 
 const StatTracker<double>& EdgeServer::getHistory() const {
@@ -153,6 +153,7 @@ EdgeServer& EdgeServer::resetServer() {
     this->curr_load = 0;
     this->acc_req = 0;
     this->rej_req = 0;
+    this->utilHistory = StatTracker<double>();
 
     return *this;
 }
@@ -189,7 +190,7 @@ string EdgeServer::summary() const {
     return this->getType() + " server #" +
            to_string(this->server_ID) +
            " load " + to_string(this->curr_load) +
-           "/" + to_string(this->capacity);
+           "/" + to_string(this->getEffectiveCapacity());
 }
 
 bool EdgeServer::operator>(const EdgeServer& other) const {
@@ -219,7 +220,7 @@ int HighPerformanceServer::getEffectiveCapacity() const {
 
 bool HighPerformanceServer::accept_req(int workload) {
     bool wasOverCapacity =
-        (this->curr_load + workload > this->capacity);
+        (workload > this->capacity - this->curr_load);
 
     bool ok = EdgeServer::accept_req(workload);
 
@@ -250,10 +251,17 @@ LowPowerServer::LowPowerServer(int ID, int cap)
 LowPowerServer::~LowPowerServer() {}
 
 int LowPowerServer::getEffectiveCapacity() const {
-    return this->capacity * 8 / 10;
+    int reduced = this->capacity * 8 / 10;
+    return reduced > 0 ? reduced : 1;
 }
 
 string LowPowerServer::getType() const {
     return "LowPower";
 }
 
+
+EdgeServer& HighPerformanceServer::resetServer() {
+    EdgeServer::resetServer();
+    burst_count = 0;
+    return *this;
+}

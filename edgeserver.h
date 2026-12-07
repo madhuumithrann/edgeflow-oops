@@ -3,7 +3,6 @@
 
 #include <iostream>
 #include <string>
-#include <vector>
 #include <exception>
 
 class EdgeFlowException : public std::exception {
@@ -42,58 +41,33 @@ public:
         : EdgeFlowException("No data: " + m) {}
 };
 
+// Store running statistics instead of keeping every sample in a vector.
 template <typename T>
 class StatTracker {
 private:
-    std::vector<T> values;
-
+    int samples = 0;
+    T minimum = T();
+    T maximum = T();
+    double sum = 0;
 public:
-    void add(const T& v) {
-        this->values.push_back(v);
+    void add(const T& value) {
+        if (samples == 0 || value < minimum) minimum = value;
+        if (samples == 0 || value > maximum) maximum = value;
+        sum += value;
+        samples++;
     }
-
-    int count() const {
-        return static_cast<int>(this->values.size());
-    }
-
+    int count() const { return samples; }
     T getMax() const {
-        if (this->values.empty())
-            throw EmptyDataException("StatTracker is empty");
-
-        T best = this->values[0];
-
-        for (size_t i = 1; i < this->values.size(); i++) {
-            if (this->values[i] > best)
-                best = this->values[i];
-        }
-
-        return best;
+        if (samples == 0) throw EmptyDataException("StatTracker is empty");
+        return maximum;
     }
-
     T getMin() const {
-        if (this->values.empty())
-            throw EmptyDataException("StatTracker is empty");
-
-        T best = this->values[0];
-
-        for (size_t i = 1; i < this->values.size(); i++) {
-            if (this->values[i] < best)
-                best = this->values[i];
-        }
-
-        return best;
+        if (samples == 0) throw EmptyDataException("StatTracker is empty");
+        return minimum;
     }
-
     double getAverage() const {
-        if (this->values.empty())
-            throw EmptyDataException("StatTracker is empty");
-
-        double sum = 0;
-
-        for (size_t i = 0; i < this->values.size(); i++)
-            sum += this->values[i];
-
-        return sum / this->values.size();
+        if (samples == 0) throw EmptyDataException("StatTracker is empty");
+        return sum / samples;
     }
 };
 
@@ -150,7 +124,7 @@ public:
     const StatTracker<double>& getHistory() const;
 
     static int getTotalServers();
-    EdgeServer& resetServer();
+    virtual EdgeServer& resetServer();
 
     bool operator>(const EdgeServer& other) const;
     bool operator==(const EdgeServer& other) const;
@@ -176,6 +150,7 @@ public:
     void display_status() const override;
 
     int getBurstCount() const;
+    EdgeServer& resetServer() override;
 };
 
 class LowPowerServer : public EdgeServer {

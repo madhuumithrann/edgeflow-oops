@@ -1,8 +1,5 @@
 #include <iostream>
 #include <iomanip>
-#include <vector>
-#include <algorithm>
-#include <numeric>
 #include "loadbalancer.h"
 using namespace std;
 
@@ -38,21 +35,20 @@ string RoundRobinStrategy::getName() const { return "Round Robin"; }
 bool LeastLoadedStrategy::dispatch(const Request& req, EdgeServer** servers,
                                    int count, int& chosenIndex)
 {
-    vector<int> order(count);
-    iota(order.begin(), order.end(), 0);
-    stable_sort(order.begin(), order.end(),
-                [servers](int a, int b)
-                { return loadPercent(servers[a]) < loadPercent(servers[b]); });
-
-    for (size_t i = 0; i < order.size(); i++)
+    // Choose the least utilized server that has enough free capacity.
+    int best = -1;
+    int work = req.getEffectiveWorkload();
+    for (int i = 0; i < count; i++)
     {
-        if (servers[order[i]]->accept_req(req.getEffectiveWorkload()))
+        if (work <= servers[i]->getEffectiveCapacity() - servers[i]->getcurr_load())
         {
-            chosenIndex = order[i];
-            return true;
+            if (best == -1 || loadPercent(servers[i]) < loadPercent(servers[best]))
+                best = i;
         }
     }
-    return false;
+    if (best == -1) return false;
+    chosenIndex = best;
+    return servers[best]->accept_req(work);
 }
 
 string LeastLoadedStrategy::getName() const { return "Least Loaded"; }
@@ -104,6 +100,17 @@ void LoadBalancer::addServer(EdgeServer* server)
     if (server == 0)
         throw InvalidServerConfigException("Cannot add a null server");
 
+    for (int i = 0; i < serverCount; i++)
+    {
+        if (servers[i] == server)
+            throw InvalidServerConfigException("Server already registered");
+        if (servers[i]->getserver_ID() == server->getserver_ID())
+        {
+            delete server;
+            throw InvalidServerConfigException("Duplicate server ID");
+        }
+    }
+
     try
     {
         if (serverCount == serverCapacity)
@@ -119,6 +126,7 @@ void LoadBalancer::addServer(EdgeServer* server)
 
 bool LoadBalancer::assignRequest(const Request& req, int* assignedServerId)
 {
+    if (assignedServerId) *assignedServerId = -1;
     if (!req.isValid() || serverCount == 0)
     {
         rejectedCount++;
@@ -192,7 +200,7 @@ EdgeServer* LoadBalancer::operator[](int index) const
 
 double LoadBalancer::getOverallUtilization() const
 {
-    long load = 0, cap = 0;
+    long long load = 0, cap = 0;
     for (int i = 0; i < serverCount; i++)
     {
         load += servers[i]->getcurr_load();
@@ -248,7 +256,7 @@ ostream& operator<<(ostream& os, const LoadBalancer& lb)
 
 PriorityLoadBalancer::PriorityLoadBalancer(double busyThreshold, int minPriorityWhenBusy)
     : LoadBalancer(), busyThreshold(busyThreshold),
-      minPriorityWhenBusy(minPriorityWhenBusy), lowPriorityRejected(0)
+      minPriorityWhenBusy(minPriorityWhenBusy), lowPriorityRejected(0), priorityEnabled(true)
 {
 }
 
@@ -258,7 +266,8 @@ PriorityLoadBalancer::~PriorityLoadBalancer()
 
 bool PriorityLoadBalancer::assignRequest(const Request& req, int* assignedServerId)
 {
-    if (req.isValid() && serverCount > 0 &&
+    if (assignedServerId) *assignedServerId = -1;
+    if (priorityEnabled && req.isValid() && serverCount > 0 &&
         getOverallUtilization() >= busyThreshold &&
         req.getPriority() < minPriorityWhenBusy)
     {
@@ -277,3 +286,6 @@ void PriorityLoadBalancer::displayServers() const
 }
 
 int PriorityLoadBalancer::getLowPriorityRejected() const { return lowPriorityRejected; }
+
+void PriorityLoadBalancer::setPriorityEnabled(bool enabled) { priorityEnabled = enabled; }
+bool PriorityLoadBalancer::isPriorityEnabled() const { return priorityEnabled; }

@@ -1,0 +1,12 @@
+*.exe
+*.o
+*.obj
+*.dll
+*.so
+edgeflow
+__pycache__/
+*.py[cod]
+build/
+build.log
+*.log
+.vscode/

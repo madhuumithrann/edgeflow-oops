@@ -3,7 +3,6 @@
 
 #include "loadbalancer.h"
 #include <string>
-#include <vector>
 
 class BaseMetrics {
 public:
@@ -38,52 +37,26 @@ public:
     metrics operator+(const metrics& other) const;
 };
 
+// Simple bounded collection: uses an array, not STL containers.
 template <typename T>
 class MetricWindow {
 private:
-    std::vector<T> samples;
-
+    BoundedHistory<T> samples;
 public:
-    void addSample(const T& sample);
-    T latest() const;
-    T aggregateSum() const;
-    size_t size() const;
-    bool empty() const;
+    MetricWindow() : samples(50) {}
+    void addSample(const T& sample) { samples.push(sample); }
+    T latest() const {
+        if (samples.size() == 0) return T();
+        return samples[samples.size() - 1];
+    }
+    T aggregateSum() const {
+        if (samples.size() == 0) return T();
+        T total = samples[0];
+        for (int i = 1; i < samples.size(); i++) total = total + samples[i];
+        return total;
+    }
+    int size() const { return samples.size(); }
+    bool empty() const { return samples.size() == 0; }
 };
-
-template <typename T>
-void MetricWindow<T>::addSample(const T& sample) {
-    samples.push_back(sample);
-}
-
-template <typename T>
-T MetricWindow<T>::latest() const {
-    if (samples.empty()) {
-        return T();
-    }
-    return samples.back();
-}
-
-template <typename T>
-T MetricWindow<T>::aggregateSum() const {
-    if (samples.empty()) {
-        return T();
-    }
-    T total = samples[0];
-    for (size_t i = 1; i < samples.size(); ++i) {
-        total = total + samples[i];
-    }
-    return total;
-}
-
-template <typename T>
-size_t MetricWindow<T>::size() const {
-    return samples.size();
-}
-
-template <typename T>
-bool MetricWindow<T>::empty() const {
-    return samples.empty();
-}
 
 #endif

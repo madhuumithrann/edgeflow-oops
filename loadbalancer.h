@@ -119,6 +119,7 @@ private:
     double busyThreshold;
     int minPriorityWhenBusy;
     int lowPriorityRejected;
+    bool priorityEnabled;
 public:
     explicit PriorityLoadBalancer(double busyThreshold = 80.0, int minPriorityWhenBusy = 3);
     ~PriorityLoadBalancer();
@@ -126,6 +127,8 @@ public:
     bool assignRequest(const Request& req, int* assignedServerId = 0) override;
     void displayServers() const override;
     int getLowPriorityRejected() const;
+    void setPriorityEnabled(bool enabled);
+    bool isPriorityEnabled() const;
 };
 
 #endif

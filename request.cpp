@@ -1,4 +1,5 @@
 #include <iostream>
+#include <climits>
 #include "request.h"
 using namespace std;
 
@@ -38,7 +39,7 @@ Request& Request::operator=(const Request& other)
 
 int Request::getId() const { return id; }
 int Request::getWorkload() const { return workload; }
-bool Request::isValid() const { return workload > 0; }
+bool Request::isValid() const { return workload > 0 && getEffectiveWorkload() > 0; }
 
 void Request::display() const
 {
@@ -135,7 +136,10 @@ BulkRequest::~BulkRequest()
 }
 
 int BulkRequest::getBatchSize() const { return batchSize; }
-int BulkRequest::getEffectiveWorkload() const { return workload * batchSize; }
+int BulkRequest::getEffectiveWorkload() const {
+    if (workload <= 0 || workload > INT_MAX / batchSize) return 0;
+    return workload * batchSize;
+}
 string BulkRequest::getType() const { return "BulkRequest"; }
 Request* BulkRequest::clone() const { return new BulkRequest(*this); }
 

@@ -27,29 +27,9 @@ metrics::metrics(int accept, int reject, double utilization)
 
 void metrics::calculateMetrics(const LoadBalancer& lb)
 {
-    double totalCapacity = 0;
-    double totalLoad = 0;
-
-    if (lb.getServerCount() <= 0) {
-        std::cout << "Error: No servers available to calculate metrics.\n";
-        overallUtilization = 0;
-        return;
-    }
-
-    for (int i = 0; i < lb.getServerCount(); i++) {
-        EdgeServer* server = lb.getServer(i);
-        if (server == nullptr) {
-            std::cout << "Warning: Null server encountered at index " << i << ". Skipping.\n";
-            continue;
-        }
-        totalCapacity += server->getcapacity();
-        totalLoad += server->getcurr_load();
-    }
-
-    if (totalCapacity > 0)
-        overallUtilization = totalLoad / totalCapacity * 100.0;
-    else
-        overallUtilization = 0;
+    totalAcceptedRequests = lb.getAcceptedCount();
+    totalRejectedRequests = lb.getRejectedCount();
+    overallUtilization = lb.getOverallUtilization();
 }
 
 EdgeServer* metrics::findMostLoadedServer(const LoadBalancer& lb) const
