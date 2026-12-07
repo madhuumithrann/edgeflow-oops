@@ -7,9 +7,9 @@
 #include "edgeserver.h"
 #include "request.h"
 
-class LoadBalancerException : public std::runtime_error {
+class LoadBalancerException : public EdgeFlowException {
 public:
-    explicit LoadBalancerException(const std::string& msg) : std::runtime_error(msg) {}
+    explicit LoadBalancerException(const std::string& msg) : EdgeFlowException(msg) {}
 };
 
 class NoServersException : public LoadBalancerException {
@@ -95,6 +95,7 @@ public:
     LoadBalancer& operator=(const LoadBalancer&) = delete;
 
     void addServer(int serverId, int capacity);
+    void addServer(EdgeServer* server);
     virtual bool assignRequest(const Request& req, int* assignedServerId = 0);
     int getServerCount() const;
     int getAcceptedCount() const;
