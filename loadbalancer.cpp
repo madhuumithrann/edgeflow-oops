@@ -6,6 +6,13 @@
 #include "loadbalancer.h"
 using namespace std;
 
+static double loadPercent(const EdgeServer* s)
+{
+    int cap = s->getEffectiveCapacity();
+    if (cap <= 0) return 100.0;
+    return 100.0 * static_cast<double>(s->getcurr_load()) / cap;
+}
+
 RoundRobinStrategy::RoundRobinStrategy() : nextIndex(0)
 {
 }
@@ -35,7 +42,7 @@ bool LeastLoadedStrategy::dispatch(const Request& req, EdgeServer** servers,
     iota(order.begin(), order.end(), 0);
     stable_sort(order.begin(), order.end(),
                 [servers](int a, int b)
-                { return servers[a]->getUtilization() < servers[b]->getUtilization(); });
+                { return loadPercent(servers[a]) < loadPercent(servers[b]); });
 
     for (size_t i = 0; i < order.size(); i++)
     {
@@ -89,9 +96,25 @@ void LoadBalancer::growArray()
 
 void LoadBalancer::addServer(int serverId, int capacity)
 {
-    if (serverCount == serverCapacity)
-        growArray();
-    servers[serverCount++] = new EdgeServer(serverId, capacity);
+    addServer(new EdgeServer(serverId, capacity));
+}
+
+void LoadBalancer::addServer(EdgeServer* server)
+{
+    if (server == 0)
+        throw InvalidServerConfigException("Cannot add a null server");
+
+    try
+    {
+        if (serverCount == serverCapacity)
+            growArray();
+    }
+    catch (...)
+    {
+        delete server;
+        throw;
+    }
+    servers[serverCount++] = server;
 }
 
 bool LoadBalancer::assignRequest(const Request& req, int* assignedServerId)
@@ -173,7 +196,7 @@ double LoadBalancer::getOverallUtilization() const
     for (int i = 0; i < serverCount; i++)
     {
         load += servers[i]->getcurr_load();
-        cap += servers[i]->getcapacity();
+        cap += servers[i]->getEffectiveCapacity();
     }
     if (cap == 0) return 0.0;
     return 100.0 * static_cast<double>(load) / static_cast<double>(cap);
@@ -193,17 +216,18 @@ void LoadBalancer::report(ostream& os) const
     streamsize savedPrecision = os.precision();
 
     os << "Strategy: " << strategy->getName() << "\n";
-    os << left << setw(10) << "Server" << setw(10) << "Capacity"
-       << setw(8) << "Load" << setw(12) << "Util(%)"
+    os << left << setw(10) << "Server" << setw(18) << "Type" << setw(10) << "Capacity"
+       << setw(8) << "Load" << setw(10) << "Util(%)"
        << setw(10) << "Accepted" << "Rejected\n";
-    os << string(60, '-') << "\n";
+    os << string(76, '-') << "\n";
     for (int i = 0; i < serverCount; i++)
     {
         const EdgeServer* s = servers[i];
         os << left << setw(10) << s->getserver_ID()
+           << setw(18) << s->getType()
            << setw(10) << s->getcapacity()
            << setw(8) << s->getcurr_load()
-           << setw(12) << fixed << setprecision(1) << s->getUtilization()
+           << setw(10) << fixed << setprecision(1) << loadPercent(s)
            << setw(10) << s->getacc_req()
            << s->getrej_req() << "\n";
     }
@@ -243,6 +267,7 @@ bool PriorityLoadBalancer::assignRequest(const Request& req, int* assignedServer
         return false;
     }
     return LoadBalancer::assignRequest(req, assignedServerId);
+}
 
 void PriorityLoadBalancer::displayServers() const
 {
